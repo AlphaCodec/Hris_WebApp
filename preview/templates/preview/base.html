@@ -4,26 +4,250 @@
   <meta charset="utf-8">
   <title>HRIS Import Preview</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
-    body { font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
-    h1 { font-size: 1.4rem; }
-    h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: .25rem; }
-    table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
-    th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #eee; font-size: .9rem; }
-    th { background: #fafafa; }
-    .stat-row { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 1rem 0; }
-    .stat { background: #f5f6f8; border-radius: 8px; padding: .75rem 1rem; min-width: 140px; }
-    .stat .n { font-size: 1.5rem; font-weight: 600; display: block; }
-    .stat .label { font-size: .8rem; color: #555; }
-    .errors { background: #fff5f5; }
-    .empty { color: #777; font-style: italic; }
-    .errorlist { color: #b3261e; }
-    form.upload { border: 1px dashed #bbb; padding: 1.25rem; border-radius: 8px; }
-    a.back { display: inline-block; margin-bottom: 1rem; }
+    :root{
+      /* -- palette: audit-report teal, not the usual cream/terracotta or black/neon defaults -- */
+      --paper: #F5F7F6;
+      --paper-raised: #FFFFFF;
+      --ink: #10201C;
+      --ink-soft: #52655F;
+      --ink-faint: #8B9A94;
+      --line: #DBE4E0;
+      --line-strong: #C1CFC9;
+      --teal: #0B6E63;
+      --teal-deep: #063F39;
+      --sage: #E4EDE9;
+      --ochre: #B8622A;
+      --ochre-tint: #F5E7DC;
+      --brick: #9C3B33;
+      --brick-tint: #F3E1DE;
+
+      --display: 'Fraunces', Georgia, serif;
+      --body: 'IBM Plex Sans', -apple-system, Segoe UI, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+    }
+
+    *{ box-sizing: border-box; }
+
+    body{
+      font-family: var(--body);
+      background: var(--paper);
+      color: var(--ink);
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--teal); }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 2px;
+    }
+
+    .page{
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 0 1.25rem 4rem;
+    }
+
+    /* -- masthead: reads like the cover of a review, not a dashboard card -- */
+    .masthead{
+      padding: 2.75rem 0 1.75rem;
+      border-bottom: 1px solid var(--line-strong);
+      margin-bottom: 2rem;
+    }
+    .masthead .eyebrow{
+      font-family: var(--mono);
+      font-size: .72rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--teal);
+      display: block;
+      margin-bottom: .6rem;
+    }
+    .masthead h1{
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: clamp(1.9rem, 4vw, 2.5rem);
+      letter-spacing: -0.01em;
+      margin: 0 0 .5rem;
+      color: var(--teal-deep);
+    }
+    .masthead p{
+      margin: 0;
+      color: var(--ink-soft);
+      font-size: .98rem;
+      max-width: 46em;
+    }
+
+    .back-link{
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      font-family: var(--mono);
+      font-size: .82rem;
+      text-decoration: none;
+      color: var(--ink-soft);
+      margin-bottom: 1rem;
+    }
+    .back-link:hover{ color: var(--teal); }
+
+    .file-strip{
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .5rem;
+      font-size: .85rem;
+      color: var(--ink-soft);
+    }
+    .file-strip .filename{ font-family: var(--mono); color: var(--ink); }
+
+    h2.section-title{
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 1.15rem;
+      color: var(--teal-deep);
+      margin: 2.75rem 0 .3rem;
+    }
+    .section-note{
+      margin: 0 0 1rem;
+      font-size: .88rem;
+      color: var(--ink-soft);
+    }
+
+    /* -- ledger stat strip: hairline-divided numbers, not a card grid -- */
+    .ledger{
+      display: flex;
+      flex-wrap: wrap;
+      background: var(--paper-raised);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .ledger .stat{
+      flex: 1 1 120px;
+      padding: 1.1rem 1.2rem;
+      border-right: 1px solid var(--line);
+    }
+    .ledger .stat:last-child{ border-right: none; }
+    .ledger .stat .n{
+      display: block;
+      font-family: var(--mono);
+      font-size: 1.65rem;
+      font-weight: 500;
+      line-height: 1;
+      color: var(--ink);
+    }
+    .ledger .stat.is-flagged .n{ color: var(--brick); }
+    .ledger .stat .label{
+      display: block;
+      margin-top: .4rem;
+      font-size: .72rem;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+    }
+
+    /* -- data tables -- */
+    table{ border-collapse: collapse; width: 100%; margin-top: .25rem; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+    thead th{
+      text-align: left;
+      font-size: .72rem;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      font-weight: 500;
+      padding: .6rem .9rem;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+    }
+    tbody td{
+      padding: .55rem .9rem;
+      border-bottom: 1px solid var(--line);
+      font-size: .9rem;
+      vertical-align: middle;
+    }
+    tbody tr:last-child td{ border-bottom: none; }
+    tbody tr:hover td{ background: var(--paper); }
+
+    .id-chip{
+      font-family: var(--mono);
+      font-size: .82rem;
+      background: var(--sage);
+      color: var(--teal-deep);
+      padding: .1rem .45rem;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .id-chip.is-error{ background: var(--brick-tint); color: var(--brick); }
+
+    .bar-cell{ display:flex; align-items:center; gap:.6rem; }
+    .bar-track{ flex:1; height:6px; background:var(--line); border-radius:3px; overflow:hidden; min-width:60px; }
+    .bar-fill{ height:100%; background: var(--teal); border-radius:3px; }
+    .bar-count{ font-family: var(--mono); font-size:.85rem; min-width:1.4em; text-align:right; }
+
+    .empty-state{
+      background: var(--paper-raised);
+      border: 1px dashed var(--line-strong);
+      border-radius: 4px;
+      padding: 1.1rem 1.2rem;
+      color: var(--ink-faint);
+      font-size: .88rem;
+      margin-top: .25rem;
+    }
+    .empty-state.is-good{ color: var(--teal-deep); border-style: solid; background: var(--sage); border-color: transparent; }
+
+    /* -- cycle diagrams: the signature element -- */
+    .cycle-grid{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: .25rem;
+    }
+    .cycle-card{
+      flex: 0 1 260px;
+      background: var(--paper-raised);
+      border: 1px solid var(--brick-tint);
+      border-top: 3px solid var(--brick);
+      border-radius: 4px;
+      padding: 1rem 1rem 1.1rem;
+    }
+    .cycle-card .cycle-svg{ display:block; margin: 0 auto; }
+    .cycle-node-label{
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      fill: var(--brick);
+    }
+    .cycle-legend{ margin-top: .7rem; display: flex; flex-direction: column; gap: .3rem; }
+    .cycle-legend li{ list-style: none; font-size: .82rem; display: flex; gap: .5rem; align-items: baseline; }
+    .cycle-legend .n{ font-family: var(--mono); color: var(--brick); font-weight: 500; min-width: 1.1em; }
+    .cycle-legend .name{ color: var(--ink); }
+    .cycle-legend .id{ font-family: var(--mono); font-size: .78rem; color: var(--ink-faint); }
+
+    footer.colophon{
+      margin-top: 3.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--line);
+      font-size: .78rem;
+      color: var(--ink-faint);
+    }
+
+    @media (max-width: 600px){
+      .ledger .stat{ flex-basis: 45%; border-right: none; border-bottom: 1px solid var(--line); }
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      *{ transition: none !important; }
+    }
   </style>
 </head>
 <body>
-  <h1>HRIS Import Preview</h1>
-  {% block content %}{% endblock %}
+  <div class="page">
+    {% block content %}{% endblock %}
+  </div>
 </body>
 </html>

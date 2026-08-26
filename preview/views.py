@@ -1,5 +1,7 @@
 from django.shortcuts import render
+from django.utils.safestring import mark_safe
 
+from .cycle_svg import CycleNode, render_cycle_svg
 from .forms import UploadForm
 from .hierarchy import build_hierarchy
 from .parsing import CSVFormatError, parse_csv, validate_identities
@@ -58,10 +60,14 @@ def upload(request):
         for eid in sorted(hierarchy.roots)
     ]
 
-    cyclic_employees = [
-        {"employee_id": eid, "name": accepted_by_id[eid].employee_name}
-        for eid in sorted(hierarchy.cyclic_employee_ids)
-    ]
+    cycle_groups = []
+    for loop in hierarchy.cycles:
+        nodes = [CycleNode(employee_id=eid, name=accepted_by_id[eid].employee_name) for eid in loop]
+        cycle_groups.append({"nodes": nodes, "svg": mark_safe(render_cycle_svg(nodes))})
+
+    max_reports = max((m["direct_reports"] for m in managers), default=0)
+    for m in managers:
+        m["bar_pct"] = round(100 * m["direct_reports"] / max_reports) if max_reports else 0
 
     context = {
         "form": UploadForm(),
@@ -71,7 +77,8 @@ def upload(request):
             "errors": all_errors,
             "roots": roots,
             "managers": managers,
-            "cyclic_employees": cyclic_employees,
+            "cycle_groups": cycle_groups,
+            "cyclic_count": len(hierarchy.cyclic_employee_ids),
         },
         "filename": form.cleaned_data["csv_file"].name,
     }

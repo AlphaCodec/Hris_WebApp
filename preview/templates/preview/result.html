@@ -1,67 +1,103 @@
 {% extends "preview/base.html" %}
 {% block content %}
-  <a class="back" href="{% url 'preview:upload' %}">&larr; Upload another file</a>
-  <p>Results for <strong>{{ filename }}</strong></p>
-
-  <div class="stat-row">
-    <div class="stat"><span class="n">{{ result.total_rows }}</span><span class="label">Source rows</span></div>
-    <div class="stat"><span class="n">{{ result.accepted_count }}</span><span class="label">Employees accepted</span></div>
-    <div class="stat"><span class="n">{{ result.errors|length }}</span><span class="label">Row errors</span></div>
-    <div class="stat"><span class="n">{{ result.roots|length }}</span><span class="label">Root employees</span></div>
-    <div class="stat"><span class="n">{{ result.managers|length }}</span><span class="label">Managers</span></div>
-    <div class="stat"><span class="n">{{ result.cyclic_employees|length }}</span><span class="label">In a reporting cycle</span></div>
+  <div style="padding-top: 1.75rem;">
+    <a class="back-link" href="{% url 'preview:upload' %}">&larr; Upload another file</a>
   </div>
 
-  <h2>Row-level errors</h2>
+  <header class="masthead" style="padding-top: 0;">
+    <span class="eyebrow">Import preview</span>
+    <h1>HRIS Import Preview</h1>
+    <div class="file-strip">
+      <span>Source file: <span class="filename">{{ filename }}</span></span>
+      <span>Nothing has been written to the platform.</span>
+    </div>
+  </header>
+
+  <div class="ledger">
+    <div class="stat"><span class="n">{{ result.total_rows }}</span><span class="label">Source rows</span></div>
+    <div class="stat"><span class="n">{{ result.accepted_count }}</span><span class="label">Accepted</span></div>
+    <div class="stat {% if result.errors %}is-flagged{% endif %}"><span class="n">{{ result.errors|length }}</span><span class="label">Row errors</span></div>
+    <div class="stat"><span class="n">{{ result.roots|length }}</span><span class="label">Root employees</span></div>
+    <div class="stat"><span class="n">{{ result.managers|length }}</span><span class="label">Managers</span></div>
+    <div class="stat {% if result.cycle_groups %}is-flagged{% endif %}"><span class="n">{{ result.cyclic_count }}</span><span class="label">In a cycle</span></div>
+  </div>
+
+  <h2 class="section-title">Reporting cycles</h2>
+  <p class="section-note">Employees whose manager chain loops back on itself. Numbers on each diagram show the direction of the loop.</p>
+  {% if result.cycle_groups %}
+    <div class="cycle-grid">
+      {% for cycle in result.cycle_groups %}
+        <div class="cycle-card">
+          {{ cycle.svg }}
+          <ol class="cycle-legend">
+            {% for node in cycle.nodes %}
+              <li><span class="n">{{ forloop.counter }}</span><span class="name">{{ node.name }}</span><span class="id">{{ node.employee_id }}</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state is-good">No reporting cycles detected.</p>
+  {% endif %}
+
+  <h2 class="section-title">Row-level errors</h2>
+  <p class="section-note">These rows were not imported. Fix the source file and re-upload to re-check.</p>
   {% if result.errors %}
-    <table class="errors">
+    <table>
       <thead><tr><th>Row</th><th>employee_id</th><th>Problem</th></tr></thead>
       <tbody>
         {% for e in result.errors %}
-          <tr><td>{{ e.row_number }}</td><td>{{ e.employee_id|default:"—" }}</td><td>{{ e.message }}</td></tr>
+          <tr>
+            <td class="mono">{{ e.row_number }}</td>
+            <td>{% if e.employee_id %}<span class="id-chip is-error">{{ e.employee_id }}</span>{% else %}—{% endif %}</td>
+            <td>{{ e.message }}</td>
+          </tr>
         {% endfor %}
       </tbody>
     </table>
   {% else %}
-    <p class="empty">No row-level errors.</p>
+    <p class="empty-state is-good">No row-level errors.</p>
   {% endif %}
 
-  <h2>Root employees (no manager)</h2>
+  <h2 class="section-title">Root employees</h2>
+  <p class="section-note">Employees with no manager reference — the top of an org chart.</p>
   {% if result.roots %}
     <table>
       <thead><tr><th>employee_id</th><th>Name</th></tr></thead>
       <tbody>
-        {% for r in result.roots %}<tr><td>{{ r.employee_id }}</td><td>{{ r.name }}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    <p class="empty">No root employees found.</p>
-  {% endif %}
-
-  <h2>Managers &amp; direct reports</h2>
-  {% if result.managers %}
-    <table>
-      <thead><tr><th>employee_id</th><th>Name</th><th>Direct reports</th></tr></thead>
-      <tbody>
-        {% for m in result.managers %}
-          <tr><td>{{ m.employee_id }}</td><td>{{ m.name }}</td><td>{{ m.direct_reports }}</td></tr>
+        {% for r in result.roots %}
+          <tr><td><span class="id-chip">{{ r.employee_id }}</span></td><td>{{ r.name }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
   {% else %}
-    <p class="empty">No managers found.</p>
+    <p class="empty-state">No root employees found.</p>
   {% endif %}
 
-  <h2>Employees in a reporting cycle</h2>
-  {% if result.cyclic_employees %}
+  <h2 class="section-title">Managers &amp; direct reports</h2>
+  <p class="section-note">Sorted by team size.</p>
+  {% if result.managers %}
     <table>
-      <thead><tr><th>employee_id</th><th>Name</th></tr></thead>
+      <thead><tr><th>employee_id</th><th>Name</th><th style="width: 44%;">Direct reports</th></tr></thead>
       <tbody>
-        {% for c in result.cyclic_employees %}<tr><td>{{ c.employee_id }}</td><td>{{ c.name }}</td></tr>{% endfor %}
+        {% for m in result.managers %}
+          <tr>
+            <td><span class="id-chip">{{ m.employee_id }}</span></td>
+            <td>{{ m.name }}</td>
+            <td>
+              <div class="bar-cell">
+                <div class="bar-track"><div class="bar-fill" style="width: {{ m.bar_pct }}%;"></div></div>
+                <span class="bar-count">{{ m.direct_reports }}</span>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
       </tbody>
     </table>
-    <p style="font-size:.85rem;color:#666;">These employees' manager chains loop back on themselves and cannot be resolved to a single root.</p>
   {% else %}
-    <p class="empty">No reporting cycles detected.</p>
+    <p class="empty-state">No managers found.</p>
   {% endif %}
+
+  <footer class="colophon">Analyzed in memory for this preview only — nothing has been imported.</footer>
 {% endblock %}

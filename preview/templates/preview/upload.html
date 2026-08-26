@@ -1,19 +1,99 @@
 {% extends "preview/base.html" %}
 {% block content %}
-  <p>Upload an HRIS CSV export to preview it before any data is written to the platform.</p>
+  <header class="masthead">
+    <span class="eyebrow">Pre-import quality check</span>
+    <h1>HRIS Import Preview</h1>
+    <p>Upload an HRIS export to see exactly what will and won't import — row errors, reporting gaps, and any manager loops — before a single record reaches the platform.</p>
+  </header>
 
-  <form class="upload" method="post" enctype="multipart/form-data">
+  <form class="upload-form" method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
-    {{ form.csv_file }}
-    <button type="submit">Analyze file</button>
+    <label for="{{ form.csv_file.id_for_label }}" class="dropzone" id="dropzone">
+      <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <path d="M17 4v17.5M17 4l-6 6M17 4l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M6 24v3a3 3 0 003 3h16a3 3 0 003-3v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="dropzone-title">Drop a CSV file here, or <span class="dropzone-link">browse</span></span>
+      <span class="dropzone-hint" id="dropzone-filename">employee_id, employee_name, email, manager_id, manager_email, department — any order</span>
+      {{ form.csv_file }}
+    </label>
+
     {% if form.csv_file.errors %}
-      <ul class="errorlist">
+      <ul class="form-errors">
         {% for error in form.csv_file.errors %}<li>{{ error }}</li>{% endfor %}
       </ul>
     {% endif %}
+
+    <button type="submit" class="btn-primary">Analyze file</button>
   </form>
 
-  <p style="margin-top:1rem; font-size:.85rem; color:#666;">
-    Expected columns: employee_id, employee_name, email, manager_id, manager_email, department (any order).
-  </p>
+  <footer class="colophon">No data is written to a database. The file is analyzed in memory and discarded after this page renders.</footer>
+
+  <style>
+    .upload-form{ margin-top: .5rem; }
+    .dropzone{
+      display: flex; flex-direction: column; align-items: center; text-align: center; gap: .6rem;
+      border: 1.5px dashed var(--line-strong);
+      border-radius: 6px;
+      background: var(--paper-raised);
+      padding: 3rem 1.5rem;
+      cursor: pointer;
+      color: var(--ink-soft);
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .dropzone.is-dragover{ border-color: var(--teal); background: var(--sage); color: var(--teal-deep); }
+    .dropzone svg{ color: var(--teal); }
+    .dropzone-title{ font-size: 1.02rem; color: var(--ink); }
+    .dropzone-link{ color: var(--teal); text-decoration: underline; }
+    .dropzone-hint{ font-family: var(--mono); font-size: .76rem; color: var(--ink-faint); }
+    .dropzone input[type="file"]{
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+    .form-errors{ list-style: none; padding: 0; margin: .7rem 0 0; color: var(--brick); font-size: .88rem; }
+    .btn-primary{
+      margin-top: 1.1rem;
+      font-family: var(--body);
+      font-weight: 600;
+      font-size: .92rem;
+      background: var(--teal-deep);
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: .65rem 1.4rem;
+      cursor: pointer;
+    }
+    .btn-primary:hover{ background: var(--teal); }
+  </style>
+
+  <script>
+    (function () {
+      var zone = document.getElementById('dropzone');
+      var input = zone.querySelector('input[type="file"]');
+      var hint = document.getElementById('dropzone-filename');
+      var defaultHint = hint.textContent;
+
+      ['dragenter', 'dragover'].forEach(function (evt) {
+        zone.addEventListener(evt, function (e) {
+          e.preventDefault();
+          zone.classList.add('is-dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach(function (evt) {
+        zone.addEventListener(evt, function (e) {
+          e.preventDefault();
+          zone.classList.remove('is-dragover');
+        });
+      });
+      zone.addEventListener('drop', function (e) {
+        if (e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          hint.textContent = e.dataTransfer.files[0].name;
+        }
+      });
+      input.addEventListener('change', function () {
+        hint.textContent = input.files.length ? input.files[0].name : defaultHint;
+      });
+    })();
+  </script>
 {% endblock %}

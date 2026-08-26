@@ -34,6 +34,7 @@ class HierarchyResult:
     manager_counts: Counter = field(default_factory=Counter)  # manager_id -> direct report count
     manager_errors: list[ManagerError] = field(default_factory=list)
     cyclic_employee_ids: set[str] = field(default_factory=set)
+    cycles: list[list[str]] = field(default_factory=list)  # each cycle, members in loop order
 
 
 def _resolve_manager(
@@ -96,11 +97,11 @@ def build_hierarchy(accepted_rows: list[RawRow]) -> HierarchyResult:
             result.edges[row.employee_id] = manager_id
             result.manager_counts[manager_id] += 1
 
-    result.cyclic_employee_ids = _find_cycle_members(result.edges)
+    result.cyclic_employee_ids, result.cycles = _find_cycles(result.edges)
     return result
 
 
-def _find_cycle_members(edges: dict[str, str]) -> set[str]:
+def _find_cycles(edges: dict[str, str]) -> tuple[set[str], list[list[str]]]:
     """Return employee_ids that are members of a reporting cycle.
 
     `edges` maps employee_id -> manager_id, with out-degree at most 1
@@ -120,6 +121,12 @@ def _find_cycle_members(edges: dict[str, str]) -> set[str]:
     someone who reports *into* a cycle without being part of the loop
     is downstream of it, not a member of it, per the spec.
 
+    Returns (all cyclic employee_ids as a flat set, list of cycles —
+    each cycle given as its members in loop order, e.g. [A, B, C] means
+    A reports to B, B reports to C, C reports to A). The ordered form
+    is what lets the UI actually draw the loop instead of just listing
+    names.
+
     Complexity: each node is pushed onto a walk path and settled to
     "done" exactly once across the whole function, so this is O(n) time
     and O(n) space, where n = number of employees with a resolved
@@ -128,6 +135,7 @@ def _find_cycle_members(edges: dict[str, str]) -> set[str]:
     UNVISITED, IN_PROGRESS, DONE = 0, 1, 2
     state: dict[str, int] = {}
     cyclic: set[str] = set()
+    cycles: list[list[str]] = []
 
     for start in edges:
         if state.get(start, UNVISITED) != UNVISITED:
@@ -145,9 +153,11 @@ def _find_cycle_members(edges: dict[str, str]) -> set[str]:
 
         if node in position and state.get(node) == IN_PROGRESS:
             # `node` closes a loop back to an earlier point in *this* walk.
-            cyclic.update(path[position[node]:])
+            loop = path[position[node]:]
+            cyclic.update(loop)
+            cycles.append(loop)
 
         for n in path:
             state[n] = DONE
 
-    return cyclic
+    return cyclic, cycles
