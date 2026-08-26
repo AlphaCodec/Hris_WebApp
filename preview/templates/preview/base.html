@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HRIS Import Preview</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: .25rem; }
+    table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+    th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #eee; font-size: .9rem; }
+    th { background: #fafafa; }
+    .stat-row { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 1rem 0; }
+    .stat { background: #f5f6f8; border-radius: 8px; padding: .75rem 1rem; min-width: 140px; }
+    .stat .n { font-size: 1.5rem; font-weight: 600; display: block; }
+    .stat .label { font-size: .8rem; color: #555; }
+    .errors { background: #fff5f5; }
+    .empty { color: #777; font-style: italic; }
+    .errorlist { color: #b3261e; }
+    form.upload { border: 1px dashed #bbb; padding: 1.25rem; border-radius: 8px; }
+    a.back { display: inline-block; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>HRIS Import Preview</h1>
+  {% block content %}{% endblock %}
+</body>
+</html>
